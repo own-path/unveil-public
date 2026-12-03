@@ -83,7 +83,8 @@ servers such as Ollama, LM Studio and oMLX.
 **Agent sessions:** Codex, Claude Code, OpenCode, Cursor and Antigravity. Foundry can use a
 ChatGPT or Claude subscription lead with bounded free OpenCode workers.
 
-**Compute:** this machine, SSH, Slurm, Kubernetes, Ray, Modal, Hugging Face Jobs, RunPod and Tinker.
+**Compute:** this machine, SSH, Slurm, Kubernetes, Ray, Modal, Hugging Face Jobs, RunPod, Tinker and
+Google Colab. Free Compute mode keeps runs on resources that cost nothing.
 
 Connect models and agent sign-ins in Settings → Providers, and compute in Settings → Connections.
 
@@ -118,7 +119,8 @@ recommended) and optional ML packages.
 - **The plan comes first.** A plan is committed before its run, and a run can't be edited after.
   "It improved" is answered with an interval, not a single number.
 - **Long work doesn't block you.** Runs survive the app quitting, background helpers report back
-  when they finish, and a campaign can keep working one question for hours or days.
+  when they finish, and a campaign can keep working one question for hours or days. Steering notes
+  you send while it works show in the chat and are read on the next cycle.
 - **Your models, your tools.** Model APIs, a ChatGPT plan, local models or an agent CLI you already
   use. Connect MCP servers to give the agent your own tools and data.
 - **Research together.** Team chats put your teammates and Unveil in one conversation. Replies
