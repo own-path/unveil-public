@@ -13,7 +13,8 @@
 # - Every third-party action is pinned to a commit.
 #
 # Canonical copy: deploy/public-release/ in the source repository. Change both.
-name: Desktop release
+name: Desktop release verification
+run-name: Verify Intel installer for ${{ inputs.tag }}
 
 on:
   workflow_dispatch:
@@ -24,7 +25,7 @@ on:
         type: string
 
 concurrency:
-  group: desktop-release-${{ inputs.tag }}
+  group: desktop-release-verify-${{ inputs.tag }}
   cancel-in-progress: false
 
 permissions: {}
@@ -61,14 +62,6 @@ jobs:
           test -n "$DEPLOY_KEY" || { echo '::error::UNVEIL_SOURCE_DEPLOY_KEY is required to read the source.'; exit 1; }
           test "$FEED" = "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" || {
             echo '::error::UNVEIL_UPDATE_FEED must be this repository'"'"'s latest.json.'; exit 1; }
-      - name: Refuse an already published release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: |
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > draft.txt 2>/dev/null; then
-            test "$(cat draft.txt)" = true || { echo "::error::$TAG is already published here; release a new version."; exit 1; }
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ env.SOURCE_REPO }}
@@ -357,13 +350,13 @@ jobs:
         with:
           name: macos-x64-dmg
 
-  publish:
+  verify_release:
+    name: Verify release assets without publishing
     needs: [validate, typescript, native, installers, macos_intel_dmg]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write
-      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -415,76 +408,74 @@ jobs:
           node ../public/.github/release/verify-update-signatures.mjs release "$PUBKEY" "$VERSION" "$base"
           node desktop/scripts/release-assets.mjs manifest
           ls -l release
-      - name: Release notes
-        working-directory: source
-        run: |
-          # The source repository's notes say downloads need repository access; here they don't.
-          if [ -s "$RUNNER_TEMP/whats-new.txt" ]; then
-            { echo "## What's new"; echo; sed 's/^• /- /' "$RUNNER_TEMP/whats-new.txt"; echo; } > "$RUNNER_TEMP/notes.md"
-          fi
-          sed 's/^This repository is private\. Downloads require repository access; no redistribution rights are granted\.$/Source code is not included. No redistribution rights are granted./' \
-            docs/release-notes-install.md >> "$RUNNER_TEMP/notes.md"
-          if grep -q 'Downloads require repository access' "$RUNNER_TEMP/notes.md"; then
-            echo '::error::Release notes still say downloads need repository access.'
-            exit 1
-          fi
-      - name: Publish the complete release
-        working-directory: source
+
+  intel_install:
+    name: Install and start Unveil on Intel Mac
+    needs: [validate, macos_intel_dmg]
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: public
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-macos-x64-dmg
+          path: intel-dmg
+      - name: Mount disk image, copy through Applications, verify and launch
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.validate.outputs.tag }}
-          VERSION: ${{ needs.validate.outputs.version }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EXPECTED_BUILD: ${{ needs.validate.outputs.commit }}
         run: |
+          source public/.github/release/quiet.sh
+          cat > "$RUNNER_TEMP/intel-install.sh" <<'INSTALL_SCRIPT'
           set -euo pipefail
-          # Each publish takes --latest, the update feed. An older version finishing after a newer
-          # one (two runs at once) must not roll every app's feed back.
-          newest=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' \
-            | sed -n 's/^desktop-v//p' | sort -V | tail -n 1)
-          if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
-            echo "::error::Desktop $newest is already published; publishing $VERSION would roll the update feed back."
-            exit 1
-          fi
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft.txt" 2>/dev/null; then
-            test "$(cat "$RUNNER_TEMP/draft.txt")" = true || { echo "::error::$TAG is already published; release a new version."; exit 1; }
-          else
-            # The tag marks the binary release in this repository; no source is copied. It goes on
-            # the default branch's head, not $GITHUB_SHA: if main moved during the run and changed a
-            # workflow file, GitHub refuses a token-created ref at the older commit (HTTP 403;
-            # 0.1.12 failed this way).
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$DEFAULT_BRANCH" \
-              --title "Unveil $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" release/* --clobber
-          # Publish only once the draft holds exactly the verified files.
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/uploaded.txt"
-          (cd release && printf '%s\n' *) | sort > "$RUNNER_TEMP/expected.txt"
-          diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/uploaded.txt"
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md" --draft=false --latest
-      - name: Check public downloads without credentials
-        working-directory: source
-        env:
-          TAG: ${{ needs.validate.outputs.tag }}
-          VERSION: ${{ needs.validate.outputs.version }}
-          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
-        run: |
-          set -euo pipefail
-          check="$RUNNER_TEMP/public-check"
-          mkdir -p "$check"
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
-          curl -fsSL --retry 5 --retry-delay 5 -o "$check/latest.json" "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json"
-          cmp "$check/latest.json" release/latest.json
-          for path in release/*; do
-            name=$(basename "$path")
-            [ "$name" = latest.json ] && continue
-            curl -fsSL --retry 5 --retry-delay 5 -o "$check/$name" "$base/$name"
+          test "$(uname -m)" = x86_64
+          image=intel-dmg/Unveil-macos-x64.dmg
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/unveil-install.XXXXXX")
+          smoke_dir=$(mktemp -d "$RUNNER_TEMP/unveil-project.XXXXXX")
+          app="$mount_dir/Applications/Unveil.app"
+          app_pid=''
+          attached=0
+          cleanup() {
+            if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || true; fi
+            if [ "$attached" -eq 1 ]; then hdiutil detach "$mount_dir"; fi
+          }
+          trap cleanup EXIT
+          hdiutil verify -quiet "$image"
+          hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount_dir" "$image"
+          attached=1
+          test "$(readlink "$mount_dir/Applications")" = /Applications
+          test ! -e "$app"
+          ditto "$mount_dir/Unveil.app" "$app"
+          hdiutil detach "$mount_dir"
+          attached=0
+
+          installed=/Applications/Unveil.app
+          lipo -verify_arch x86_64 "$installed/Contents/MacOS/unveil-desktop"
+          lipo -verify_arch x86_64 "$installed/Contents/MacOS/unveil-harness"
+          codesign --verify --deep --strict "$installed"
+          UNVEIL_PROJECT_DIR="$smoke_dir" UNVEIL_ACTIVITY=off "$installed/Contents/MacOS/unveil-desktop" --headless &
+          app_pid=$!
+          for second in $(seq 1 120); do
+            if curl --silent --fail --max-time 1 http://127.0.0.1:4317/api/status > "$smoke_dir/status.json" &&
+              jq -e --arg build "$EXPECTED_BUILD" '.ok and .build == $build' "$smoke_dir/status.json" >/dev/null; then
+              echo "Installed Intel Mac app started the expected bundled harness."
+              exit 0
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "The installed app exited before its harness became ready."
+              exit 1
+            fi
+            sleep 1
           done
-          node ../public/.github/release/verify-update-signatures.mjs "$check" "$PUBKEY" "$VERSION" "$base"
-          (cd "$check" && sha256sum -c SHA256SUMS.txt)
-      # Only once published: after a failure they stay (1-day retention) for inspection.
-      - name: Remove intermediate installer artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --paginate --jq '.artifacts[] | select(.name | startswith("desktop-")) | .id' |
-            while read -r id; do gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$id"; done
+          echo "Timed out waiting for the expected harness build."
+          exit 1
+          INSTALL_SCRIPT
+          quiet "Mount and install on Intel Mac" bash "$RUNNER_TEMP/intel-install.sh"
+      - if: always()
+        uses: ./public/.github/actions/seal-logs
+        with:
+          name: intel-install-smoke
