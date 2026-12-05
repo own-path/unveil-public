@@ -281,7 +281,7 @@ jobs:
           # UPDATE_ARGS is zero or more flags; split it on purpose.
           read -r -a update_args <<< "$UPDATE_ARGS"
           quiet "tauri build" npx tauri build --ci --target "$TARGET" --bundles "$BUNDLES" "${update_args[@]}" -- --locked
-          if [ "$RUNNER_OS" = macOS ]; then
+          if [ "$RUNNER_OS" = macOS ] && [ "$TARGET" != x86_64-apple-darwin ]; then
             quiet "Package macOS disk image" bash scripts/package-macos-dmg.sh "src-tauri/target/$TARGET/release/bundle/macos/Unveil.app" "src-tauri/target/$TARGET/release/bundle/dmg/Unveil.dmg"
           fi
       - name: Collect installers with stable download names
@@ -289,11 +289,25 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           TARGET: ${{ matrix.target }}
-        run: node desktop/scripts/release-assets.mjs collect "$PLATFORM" "$TARGET"
+        run: |
+          if [ "$PLATFORM" = macos-x64 ]; then
+            shopt -s nullglob
+            archives=(desktop/src-tauri/target/"$TARGET"/release/bundle/macos/*.app.tar.gz)
+            if [ "${#archives[@]}" -ne 1 ] || [ ! -s "${archives[0]}" ] || [ ! -s "${archives[0]}.sig" ]; then
+              echo "::error::Expected one non-empty Intel Mac updater archive and signature."
+              exit 1
+            fi
+            mkdir -p release
+            cp "${archives[0]}" release/Unveil-macos-x64.app.tar.gz
+            cp "${archives[0]}.sig" release/Unveil-macos-x64.app.tar.gz.sig
+          else
+            node desktop/scripts/release-assets.mjs collect "$PLATFORM" "$TARGET"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-${{ matrix.platform }}
           path: source/release/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 1
       - if: always()
@@ -301,8 +315,50 @@ jobs:
         with:
           name: ${{ matrix.platform }}
 
+  macos_intel_dmg:
+    name: Package Intel disk image on Apple Silicon
+    needs: [validate, installers]
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: public
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: ${{ needs.validate.outputs.commit }}
+          ssh-key: ${{ secrets.UNVEIL_SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          path: source
+          sparse-checkout: desktop/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-macos-x64
+          path: intel-update
+      - name: Package Intel installer
+        run: |
+          source public/.github/release/quiet.sh
+          mkdir intel-app intel-dmg
+          quiet "Extract Intel Mac app" tar -xzf intel-update/Unveil-macos-x64.app.tar.gz -C intel-app
+          quiet "Package Intel disk image" bash source/desktop/scripts/package-macos-dmg.sh intel-app/Unveil.app intel-dmg/Unveil-macos-x64.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-macos-x64-dmg
+          path: intel-dmg/Unveil-macos-x64.dmg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - if: always()
+        uses: ./public/.github/actions/seal-logs
+        with:
+          name: macos-x64-dmg
+
   publish:
-    needs: [validate, typescript, native, installers]
+    needs: [validate, typescript, native, installers, macos_intel_dmg]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
