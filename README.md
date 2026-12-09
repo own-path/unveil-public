@@ -1,7 +1,7 @@
 <div align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/header-dark.png"><img src="docs/images/readme/header.png" alt="Unveil, a research workspace built on Deep Agents. See inside intelligence. Beside it, a provenance trail: a question, the hypothesis it raised, the run that tested it, and the evidence that supports it" width="100%"></picture>
   <p>
-    <a href="https://github.com/own-path/unveil-public/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/badge-desktop-dark.png"><img src="docs/images/readme/badge-desktop.png" alt="Desktop 0.1.45" height="28"></picture></a>
+    <a href="https://github.com/own-path/unveil-public/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/badge-desktop-dark.png"><img src="docs/images/readme/badge-desktop.png" alt="Download the latest desktop release" height="28"></picture></a>
     <a href="#download"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/badge-runs-on-dark.png"><img src="docs/images/readme/badge-runs-on.png" alt="Runs on macOS, Linux and Windows" height="28"></picture></a>
     <a href="https://github.com/langchain-ai/deepagents"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/badge-built-on-dark.png"><img src="docs/images/readme/badge-built-on.png" alt="Built on Deep Agents" height="28"></picture></a>
     <a href="https://tauri.app"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/badge-app-dark.png"><img src="docs/images/readme/badge-app.png" alt="Tauri 2 app" height="28"></picture></a>
@@ -98,7 +98,8 @@ Connect models and agent sign-ins in Settings → Providers, and compute in Sett
    provider, or connect a local open-weights server such as LM Studio or Ollama. Keys are stored in
    your operating system's keychain.
 3. **Ask a question.** Start small and checkable, for example *"Is 2^61 − 1 prime?"*, and look at
-   the record it leaves.
+   the record it leaves. In **New research**, choose a starter such as **Reproduce a paper**
+   and fill in the blanks.
 
 Experiments on models run in Python on your machine. They need Python 3.10 or newer (3.11
 recommended) and optional ML packages.
@@ -121,6 +122,11 @@ recommended) and optional ML packages.
 - **Long work doesn't block you.** Runs survive the app quitting, background helpers report back
   when they finish, and a campaign can keep working one question for hours or days. Steering notes
   you send while it works show in the chat and are read on the next cycle.
+- **Work on its own.** Open this panel from the chat box’s tools row to keep research working
+  between messages and choose what compute can start without approval. When Unveil asks for a
+  decision, choose an answer or type your own. Unveil saves your answer in the research record.
+- **Set your research style.** In **Settings → Research style**, choose how far Unveil follows
+  leads, how often it checks in, and how many helpers can investigate at once.
 - **Your models, your tools.** Model APIs, a ChatGPT plan, local models or an agent CLI you already
   use. Connect MCP servers to give the agent your own tools and data.
 - **Research together.** Team chats put your teammates and Unveil in one conversation. Replies
@@ -129,8 +135,8 @@ recommended) and optional ML packages.
 - **Keep it safe, share it whole.** A daily backup of your research record, restore from
   Settings, and export of a whole research question as a replication package.
 - **Cloud compute beside the chat.** Follow remote-run progress and logs in a compact context card,
-  with a separate compute budget, estimated usage and projected cost. Details stay within the card;
-  unknown prices and forecasts stay unknown.
+  with a separate compute budget, estimated usage and projected cost. When a run needs approval,
+  the chat shows where it will run, its time limit, and any available price estimate.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/trust-dark.png"><img src="docs/images/readme/trust.png" alt="The same question answered two ways. A chat answer says head 9.9 is clearly important because performance dropped about 60%, with no plan, no interval, no trail and no outside check. Unveil reports the logit difference falling from 3.1 to 1.2 with a 95% interval of 1.0 to 1.4, linked to a plan committed before the run, the saved run, and a signed receipt from a separate evaluator" width="100%"></picture>
