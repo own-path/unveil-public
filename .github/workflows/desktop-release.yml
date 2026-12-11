@@ -127,8 +127,10 @@ jobs:
           quiet "Install harness dependencies" bun install --frozen-lockfile
           quiet "Typecheck" bun run typecheck
           quiet "Typecheck tests" bun run typecheck:tests
-          quiet "Image for the sandbox test" bash -c 'docker pull -q python:3.12-slim || echo "no image; the real-container test will be skipped"'
           quiet "Unit tests" bun run test
+          # #205: the real-container isolation test is required before a release; missing Docker
+          # or image stops the release as "unavailable", never as a skip.
+          quiet "Sandbox isolation smoke" bash scripts/ci/sandbox-smoke.sh
           quiet "Bundle check" bun build src/cli.tsx --target bun --outdir dist/ci
           # The same end-to-end smoke test the source CI runs, taken from the tagged ci.yml.
           awk '/cat > ci-smoke.ts <<.TS./{f=1;next} f&&/^ *TS$/{exit} f{sub(/^          /,"");print}' .github/workflows/ci.yml > ci-smoke.ts
