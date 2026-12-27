@@ -1,0 +1,26 @@
+name: Report a problem
+description: Report a problem with Unveil or its installers.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Use sample data and omit private research, keys and logs. Email security@4thwall.dev for security concerns.
+  - type: input
+    id: environment
+    attributes:
+      label: Unveil version and operating system
+      placeholder: e.g. desktop version, macOS version and chip
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe the smallest example that shows the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true

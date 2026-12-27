@@ -1,0 +1,20 @@
+name: Suggest a research workflow
+description: Describe a task you want to accomplish in Unveil.
+body:
+  - type: markdown
+    attributes:
+      value: This request is public. Use a fictional example and leave out sensitive data.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to investigate?
+    validations:
+      required: true
+  - type: textarea
+    id: obstacle
+    attributes:
+      label: Where does the current workflow get in your way?
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What would a useful result look like?
