@@ -4,6 +4,13 @@ Unveil is a desktop workspace for studying how models behave. Ask a question, co
 
 **[Download Unveil](https://github.com/own-path/unveil-public/releases/latest)** · [Installation](docs/install.md) · [First experiment](docs/first-experiment.md) · [Release history](https://github.com/own-path/unveil-public/releases)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/unveil-start-dark-preview.png">
+  <img src="docs/images/unveil-start-preview.png" width="100%" alt="Unveil’s New research window with the Ukiyo curtain background. A draft asks which attention heads help the model predict the correct name.">
+</picture>
+
+**New research** · Ukiyo curtain [light](https://raw.githubusercontent.com/own-path/unveil-public/main/docs/images/unveil-start.png) / [dark](https://raw.githubusercontent.com/own-path/unveil-public/main/docs/images/unveil-start-dark.png) · Quiet shader [light](https://raw.githubusercontent.com/own-path/unveil-public/main/docs/images/unveil-quiet.png) / [dark](https://raw.githubusercontent.com/own-path/unveil-public/main/docs/images/unveil-quiet-dark.png)
+
 ## Download
 
 | Platform | Download | Install |
